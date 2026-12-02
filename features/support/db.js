@@ -43,6 +43,8 @@ export async function reset() {
         'outboxes',
         'post_hashtags',
         'posts',
+        'relay_shared_posts',
+        'relay_sharing_accounts',
         'reposts',
         'sites',
         'users',

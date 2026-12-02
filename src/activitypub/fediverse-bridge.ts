@@ -18,7 +18,11 @@ import {
     buildCreateActivityAndObjectFromPost,
     buildUpdateActivityAndObjectFromPost,
 } from '@/helpers/activitypub/activity';
-import { PostType } from '@/post/post.entity';
+import type {
+    RelayActivityType,
+    RelaySharingService,
+} from '@/integration/relay-sharing.service';
+import { type Post, PostType } from '@/post/post.entity';
 import type { KnexPostRepository } from '@/post/post.repository.knex';
 import { PostCreatedEvent } from '@/post/post-created.event';
 import { PostDeletedEvent } from '@/post/post-deleted.event';
@@ -30,6 +34,7 @@ export class FediverseBridge {
         private readonly fedifyContextFactory: FedifyContextFactory,
         private readonly accountService: AccountService,
         private readonly postRepository: KnexPostRepository,
+        private readonly relaySharingService: RelaySharingService,
     ) {}
 
     async init() {
@@ -88,6 +93,41 @@ export class FediverseBridge {
         );
     }
 
+    /**
+     * Send an activity about a post to the relays it's shared with, which
+     * pass it on to the servers that subscribe to them
+     */
+    private async sendActivityToRelays(
+        post: Post,
+        activity: Activity,
+        activityType: RelayActivityType,
+    ) {
+        const inboxes = await this.relaySharingService.getRelayInboxes(
+            post,
+            activityType,
+        );
+
+        if (inboxes.length === 0) {
+            return;
+        }
+
+        // Recorded before sending, so the post's deletion is sent even if
+        // this delivery fails
+        if (activityType === 'create') {
+            await this.relaySharingService.markPostShared(post);
+        }
+
+        const ctx = this.fedifyContextFactory.getFedifyContext();
+
+        await ctx.sendActivity(
+            { username: post.author.username },
+            // Relays are only known by their inbox, which also stands in for
+            // their id, as Fedify skips recipients without one
+            inboxes.map((inbox) => ({ id: inbox, inboxId: inbox })),
+            activity,
+        );
+    }
+
     private async handlePostCreated(event: PostCreatedEvent) {
         const post = await this.postRepository.getById(event.getPostId());
         if (!post) {
@@ -119,6 +159,7 @@ export class FediverseBridge {
         );
 
         await this.sendActivityToFollowers(post.author, createActivity);
+        await this.sendActivityToRelays(post, createActivity, 'create');
     }
 
     private async handlePostDeleted(event: PostDeletedEvent) {
@@ -149,6 +190,16 @@ export class FediverseBridge {
         );
 
         await this.sendActivityToFollowers(account, deleteActivity);
+
+        if (this.relaySharingService.hasRelays()) {
+            // Deleted posts are kept, so it can be checked whether the post
+            // was sent to the relays
+            const post = await this.postRepository.getById(event.getPostId());
+
+            if (post) {
+                await this.sendActivityToRelays(post, deleteActivity, 'delete');
+            }
+        }
     }
 
     private async handlePostUpdated(event: PostUpdatedEvent) {
@@ -173,6 +224,7 @@ export class FediverseBridge {
         );
 
         await this.sendActivityToFollowers(post.author, updateActivity);
+        await this.sendActivityToRelays(post, updateActivity, 'update');
     }
 
     private async handleAccountUpdatedEvent(event: AccountUpdatedEvent) {

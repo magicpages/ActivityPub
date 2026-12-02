@@ -354,6 +354,24 @@ CREATE TABLE `posts` (
   CONSTRAINT `posts_ibfk_3` FOREIGN KEY (`thread_root`) REFERENCES `posts` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
+CREATE TABLE `relay_shared_posts` (
+  `id` int unsigned NOT NULL AUTO_INCREMENT,
+  `created_at` timestamp(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  `post_id` int unsigned NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `idx_relay_shared_posts_post_id` (`post_id`),
+  CONSTRAINT `fk_relay_shared_posts_post` FOREIGN KEY (`post_id`) REFERENCES `posts` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE `relay_sharing_accounts` (
+  `id` int unsigned NOT NULL AUTO_INCREMENT,
+  `created_at` timestamp(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  `account_id` int unsigned NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `idx_relay_sharing_accounts_account_id` (`account_id`),
+  CONSTRAINT `fk_relay_sharing_accounts_account` FOREIGN KEY (`account_id`) REFERENCES `accounts` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
 CREATE TABLE `reposts` (
   `id` int unsigned NOT NULL AUTO_INCREMENT,
   `created_at` timestamp(6) NULL DEFAULT CURRENT_TIMESTAMP(6),

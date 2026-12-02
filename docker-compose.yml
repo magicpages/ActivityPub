@@ -182,6 +182,8 @@ services:
       - JWKS_REFETCH_COOLDOWN_MS=0
       # Keeps the tests from requesting posts from tags.pub
       - HASHTAG_SERVICE_DOMAIN=
+      # Sites only send posts here after turning on relay sharing
+      - RELAY_INBOXES=https://fake-external-activitypub.test/relay/inbox
     command: pnpm build:watch
     depends_on:
       migrate-testing:
